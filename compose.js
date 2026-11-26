@@ -161,9 +161,39 @@
     raw_html_literal: 'El HTML se muestra como texto (no se interpreta)',
   };
 
+  // Google Fonts más comunes. Solo se descargan las que usa alguna capa.
+  const GOOGLE_FONTS = [
+    'Roboto', 'Open Sans', 'Montserrat', 'Lato', 'Poppins', 'Inter', 'Oswald', 'Raleway', 'Nunito',
+    'Noto Sans', 'Source Sans 3', 'Ubuntu', 'Rubik', 'Work Sans', 'Fira Sans', 'DM Sans', 'Barlow',
+    'Kanit', 'Quicksand', 'Space Grotesk', 'Outfit', 'Lexend', 'Manrope', 'Archivo',
+    'Playfair Display', 'Merriweather', 'Lora', 'PT Serif', 'Roboto Slab', 'Bitter',
+    'Bebas Neue', 'Anton', 'Archivo Black', 'Russo One', 'Righteous', 'Bangers', 'Black Ops One',
+    'Orbitron', 'Audiowide', 'Press Start 2P', 'VT323', 'Silkscreen', 'Monoton', 'Abril Fatface',
+    'Lobster', 'Pacifico', 'Dancing Script', 'Caveat', 'Permanent Marker', 'Satisfy', 'Great Vibes',
+    'JetBrains Mono', 'Fira Code', 'Roboto Mono', 'Space Mono', 'Source Code Pro',
+  ];
+  const GF = new Map(GOOGLE_FONTS.map((n) => [n.toLowerCase(), n]));
+
+  // URL de la API v1 de Google Fonts con las familias que usa la composición (o '' si ninguna).
+  // La v1 ignora los grosores que la familia no tiene, así que se piden todos.
+  function googleFontsUrl(comp) {
+    const used = new Set();
+    for (const l of comp.layers) {
+      const n = GF.get(String((l.style && l.style.font && l.style.font.family) || '').trim().toLowerCase());
+      if (n) used.add(n);
+    }
+    if (!used.size) return '';
+    const w = '300,400,500,600,700,800,900';
+    const styles = w + ',' + w.split(',').map((x) => x + 'italic').join(',');
+    return 'https://fonts.googleapis.com/css?family=' +
+      [...used].sort().map((n) => n.replace(/ /g, '+') + ':' + styles).join('|') + '&display=block';
+  }
+
   // CSS base para la página de la fuente de OBS
   function outputCss(comp) {
+    const gf = googleFontsUrl(comp);
     return [
+      ...(gf ? [`@import url("${gf}");`] : []),
       `html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:${comp.canvas.width}px;height:${comp.canvas.height}px}`,
       PAGE_CSS,
       fx.CSS,
@@ -253,6 +283,6 @@
 
   window.MDFX.compose = {
     SCHEMA, LIMITS, newId, newLayer, defaultStyle, emptyComposition, fromPlainSource, validate,
-    renderInto, outputCss, outputHtml, patchHeadingFx, templates, cssColor, effectiveVisible, effectiveLocked, PAGE_CSS,
+    renderInto, outputCss, outputHtml, googleFontsUrl, GOOGLE_FONTS, patchHeadingFx, templates, cssColor, effectiveVisible, effectiveLocked, PAGE_CSS,
   };
 })();

@@ -87,7 +87,46 @@
     requestAnimationFrame(() => { renderQueued = false; render(); });
   }
 
+  // Google Fonts en la vista previa: las mismas que pide la fuente de OBS, para que los efectos
+  // midan las letras con la fuente real. Al terminar de cargar se vuelve a dibujar.
+  function syncGoogleFonts() {
+    const url = C.googleFontsUrl(comp);
+    let link = document.getElementById('gfonts');
+    if (!url) { if (link) link.remove(); return; }
+    if (!link) {
+      link = document.createElement('link');
+      link.id = 'gfonts';
+      link.rel = 'stylesheet';
+      document.head.appendChild(link);
+    }
+    if (link.getAttribute('href') !== url) {
+      link.setAttribute('href', url);
+      link.loaded = new Promise((ok) => {
+        link.onload = link.onerror = ok;
+        setTimeout(ok, 4000);                    // sin red: seguir con la fuente de respaldo
+      });
+    }
+  }
+  async function fontsReady() {
+    syncGoogleFonts();
+    const link = document.getElementById('gfonts');
+    if (link && link.loaded) await link.loaded;
+    render();                                    // usar las fuentes para que empiecen a bajar
+    await document.fonts.ready;
+  }
+  document.fonts.addEventListener('loadingdone', () => scheduleRender());
+  {
+    const dl = $('fonts');
+    for (const n of C.GOOGLE_FONTS) {
+      const o = document.createElement('option');
+      o.value = n;
+      o.label = 'Google Fonts';
+      dl.appendChild(o);
+    }
+  }
+
   function render() {
+    syncGoogleFonts();
     report = C.renderInto($('stage'), comp);
     applyClock();
     layout();
@@ -910,6 +949,7 @@
     if (!source || !ws.connected) { if (!fromLive) showMsg('Conéctate a OBS y elige una fuente.', true); return; }
     const v = C.validate(json());
     if (!v.comp) { showMsg(v.errors.join(' '), true); return; }
+    await fontsReady();                          // medir con la fuente ya cargada
     render();                                    // el HTML sale del lienzo ya dibujado
     const out = json();
     const settings = {

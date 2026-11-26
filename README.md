@@ -103,7 +103,9 @@ valor fuera de rango se ignora o usa su valor por defecto, y el editor lo avisa.
   texto. La versión nativa quitará esa dependencia.
 - La vista previa reinicia las animaciones al editar; en OBS arrancan cuando se aplica.
 - La ola separa cada letra, así que las ligaduras de la fuente (fi, fl) se dibujan separadas.
-- Fuentes: el campo sugiere algunas comunes; puedes escribir el nombre de cualquier fuente instalada.
+- Fuentes: el campo sugiere las de Windows más comunes y unas 50 de Google Fonts (marcadas así en la lista);
+  puedes escribir el nombre de cualquier fuente instalada. Las de Google Fonts se descargan solas, solo las
+  que usa alguna capa, así que OBS necesita internet para mostrarlas; sin red usa la fuente de respaldo.
 
 ## Licencia
 
