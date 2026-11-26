@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MDFX Editor</title>
+<style>
+  :root {
+    --bg: #1d1f26; --panel: #262933; --panel-2: #2f3340; --line: #3a3f4d;
+    --text: #e6e8ee; --muted: #9aa1b2; --accent: #4f8cff; --ok: #3ccf7a; --warn: #f0b429; --bad: #f05252;
+    --radius: 8px; --sel: #4f8cff; --guide: #ff4fd8;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.4 "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.icon { padding: 3px 7px; min-width: 28px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input[type=text], input[type=number], input[type=password], select, textarea {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; min-width: 0;
+  }
+  input[type=number] { width: 100%; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=color] { width: 34px; height: 26px; padding: 1px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+  label { color: var(--muted); font-size: 12px; }
+
+  /* barra superior */
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .top .grow { flex: 1 1 auto; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.wait { background: var(--warn); }
+  #source { max-width: 200px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); }
+  .dirty { color: var(--warn); font-size: 12px; }
+  .live { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+
+  .banner { display: none; gap: 8px; align-items: center; padding: 6px 10px; background: #3a3020; border-bottom: 1px solid var(--warn); font-size: 12px; }
+  .banner.show { display: flex; }
+
+  /* área de trabajo */
+  .work { flex: 1 1 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr) 260px; min-height: 0; }
+  .side { overflow: auto; border-right: 1px solid var(--line); padding: 8px; background: var(--panel); }
+  .side.right { border-right: 0; border-left: 1px solid var(--line); }
+  .side h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 6px; }
+  .side h3:first-child { margin-top: 0; }
+  .row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .row > * { flex: 1 1 0; min-width: 0; }
+  .row > label { flex: 0 0 76px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+  .grid2 label { display: block; margin-bottom: 2px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+
+  .layers { list-style: none; margin: 0; padding: 0; }
+  .layers li { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+  .layers li:hover { background: var(--panel-2); }
+  .layers li.sel { background: var(--panel-2); border-color: var(--accent); }
+  .layers li .nm { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layers li .nm.off { opacity: .45; text-decoration: line-through; }
+  .layers li .grp { font-size: 10px; color: var(--muted); }
+  .layers li button { padding: 0 5px; font-size: 12px; background: transparent; border-color: transparent; }
+
+  .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .panes { flex: 1 1 auto; display: flex; min-height: 0; }
+  .viewport { flex: 1 1 auto; overflow: auto; position: relative; background: #15161b; min-width: 0; }
+  .board { position: relative; margin: 24px; box-shadow: 0 0 0 1px var(--line); }
+  .checker { position: absolute; inset: 0; background: repeating-conic-gradient(#2a2c33 0 25%, #222429 0 50%) 0 0 / 20px 20px; }
+  .stage-wrap { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .overlay { position: absolute; inset: 0; }
+  .hit { position: absolute; cursor: move; }
+  .hit.locked { cursor: not-allowed; }
+  .hit.sel { outline: 1px solid var(--sel); }
+  .hit:hover:not(.sel) { outline: 1px dashed rgba(79,140,255,.6); }
+  .handle { position: absolute; width: 9px; height: 9px; background: #fff; border: 1px solid var(--sel); margin: -5px 0 0 -5px; }
+  .guide { position: absolute; background: var(--guide); pointer-events: none; }
+  .guide.v { width: 1px; top: 0; bottom: 0; } .guide.h { height: 1px; left: 0; right: 0; }
+
+  .mdpane { display: none; flex-direction: column; border-left: 1px solid var(--line); min-width: 0; background: var(--panel); }
+  .mdpane textarea { flex: 1 1 auto; resize: none; border: 0; border-radius: 0; background: #1a1c22; font: 13px/1.5 "Cascadia Code", Consolas, monospace; padding: 10px; tab-size: 2; }
+  .mdpane .hdr { padding: 6px 8px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); }
+  body[data-view="markdown"] .viewport { display: none; }
+  body[data-view="markdown"] .mdpane { display: flex; flex: 1 1 auto; border-left: 0; }
+  body[data-view="split"] .mdpane { display: flex; flex: 0 0 42%; }
+
+  .diags { max-height: 120px; overflow: auto; margin: 0; padding: 6px 8px; list-style: none; font-size: 12px; border-top: 1px solid var(--line); }
+  .diags:empty { display: none; }
+  .diags li.warn { color: var(--warn); } .diags li.info { color: var(--muted); } .diags li.error { color: var(--bad); }
+
+  .timeline { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-top: 1px solid var(--line); background: var(--panel); }
+  .timeline input[type=range] { flex: 1 1 auto; }
+  .timeline .t { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 52px; }
+
+  .fxbox { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px; margin-bottom: 8px; background: var(--panel-2); }
+  .fxbox .ttl { font-weight: 600; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  .chips label { display: inline-flex; align-items: center; gap: 3px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1px 8px; cursor: pointer; }
+  .chips input { margin: 0; }
+  .prm { display: grid; grid-template-columns: 1fr 52px; gap: 2px 6px; align-items: center; margin-bottom: 4px; }
+  .prm label { grid-column: 1 / -1; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .msg { font-size: 12px; color: var(--muted); padding: 2px 0; }
+  .msg.err { color: var(--bad); }
+
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; width: min(340px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  dialog .row > label { flex-basis: 90px; }
+
+  /* dock estrecho: los paneles se apilan */
+  @media (max-width: 860px) {
+    body { overflow: auto; }
+    .work { display: flex; flex-direction: column; }
+    .side { border: 0; border-top: 1px solid var(--line); overflow: visible; }
+    .center { order: -1; min-height: 60vh; }
+    body[data-view="split"] .panes { flex-direction: column; }
+    body[data-view="split"] .mdpane { flex-basis: 40%; min-height: 220px; border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+<!-- estilos del contenido: los mismos que recibe la fuente de OBS -->
+<style id="content-css"></style>
+</head>
+<body data-view="visual">
+  <div class="top">
+    <span class="dot" id="dot" title="Desconectado"></span>
+    <select id="source" title="Fuente Markdown de OBS"><option value="">(sin conexión: borrador local)</option></select>
+    <button class="icon" id="btn-reload" title="Volver a leer la fuente de OBS">↻</button>
+    <button id="btn-new-source" title="Crear una fuente Markdown en la escena actual">+ Fuente</button>
+    <span class="seg" role="group" aria-label="Vista">
+      <button id="v-visual" aria-pressed="true">Visual</button>
+      <button id="v-split" aria-pressed="false">Dividida</button>
+      <button id="v-markdown" aria-pressed="false">Markdown</button>
+    </span>
+    <button class="icon" id="btn-undo" title="Deshacer (Ctrl+Z)">↶</button>
+    <button class="icon" id="btn-redo" title="Rehacer (Ctrl+Y)">↷</button>
+    <span class="grow"></span>
+    <span class="dirty" id="dirty"></span>
+    <label class="live" title="Aplica a OBS cada cambio, sin presionar Aplicar"><input type="checkbox" id="live"> En vivo</label>
+    <button id="btn-cancel" title="Descartar lo que no se ha aplicado">Descartar</button>
+    <button class="primary" id="btn-apply" title="Mandar el diseño a la fuente de OBS">Aplicar</button>
+    <button class="icon" id="btn-conn" title="Conexión con OBS">⚙</button>
+  </div>
+  <div class="banner" id="banner">
+    <span id="banner-text"></span><span class="grow"></span>
+    <button id="banner-a"></button><button id="banner-b"></button>
+  </div>
+
+  <div class="work">
+    <aside class="side" id="left">
+      <h3>Agregar</h3>
+      <div class="btns">
+        <button id="add-title">Título</button>
+        <button id="add-text">Texto</button>
+        <button id="add-table">Tabla</button>
+      </div>
+      <h3>Plantillas</h3>
+      <div class="btns" id="tpl"></div>
+      <h3>Capas <span class="muted">(arriba = al frente)</span></h3>
+      <ul class="layers" id="layers"></ul>
+      <div class="btns" style="margin-top:6px">
+        <button class="icon" id="l-up" title="Traer adelante">▲</button>
+        <button class="icon" id="l-down" title="Mandar atrás">▼</button>
+        <button id="l-dup" title="Duplicar (Ctrl+D)">Duplicar</button>
+        <button id="l-del" title="Borrar (Supr)">Borrar</button>
+      </div>
+      <div class="btns">
+        <button id="g-make" title="Agrupar la selección">Agrupar</button>
+        <button id="g-break" title="Desagrupar">Desagrupar</button>
+      </div>
+    </aside>
+
+    <section class="center">
+      <div class="panes">
+        <div class="viewport" id="viewport">
+          <div class="board" id="board">
+            <div class="checker"></div>
+            <div class="stage-wrap" id="stage-wrap"><div id="stage"></div></div>
+            <div class="overlay" id="overlay"></div>
+          </div>
+        </div>
+        <div class="mdpane" id="mdpane">
+          <div class="hdr" id="md-hdr">Selecciona una capa</div>
+          <textarea id="md" spellcheck="false" disabled></textarea>
+          <ul class="diags" id="diags"></ul>
+        </div>
+      </div>
+      <div class="timeline">
+        <button class="icon" id="play" title="Pausar / reproducir la vista previa (no afecta a OBS)">⏸</button>
+        <input type="range" id="scrub" min="0" max="10" step="0.01" value="0" title="Tiempo de la vista previa">
+        <span class="t" id="tlabel">0.00 s</span>
+        <select id="zoom" title="Zoom">
+          <option value="fit">Ajustar</option><option value="0.25">25 %</option><option value="0.5">50 %</option>
+          <option value="0.75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option>
+        </select>
+      </div>
+    </section>
+
+    <aside class="side right" id="inspector"></aside>
+  </div>
+
+  <dialog id="conn">
+    <form method="dialog">
+      <h3 style="margin-top:0">Conexión con OBS</h3>
+      <p class="muted">Herramientas → Configuración del servidor WebSocket. Si tiene contraseña, escríbela aquí.</p>
+      <div class="row"><label for="f-host">Servidor</label><input type="text" id="f-host" value="localhost"></div>
+      <div class="row"><label for="f-port">Puerto</label><input type="number" id="f-port" value="4455"></div>
+      <div class="row"><label for="f-pass">Contraseña</label><input type="password" id="f-pass" autocomplete="off"></div>
+      <div class="row"><label></label><span class="live"><input type="checkbox" id="f-remember" checked> Recordar en este equipo</span></div>
+      <div class="msg" id="f-msg"></div>
+      <div class="btns" style="justify-content:flex-end;margin-top:10px">
+        <button value="cancel">Cerrar</button>
+        <button class="primary" id="f-connect" value="default">Conectar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <datalist id="fonts">
+    <option value="Segoe UI"><option value="Segoe UI Black"><option value="Arial"><option value="Arial Black">
+    <option value="Bahnschrift"><option value="Impact"><option value="Georgia"><option value="Times New Roman">
+    <option value="Verdana"><option value="Trebuchet MS"><option value="Consolas"><option value="Cascadia Code">
+    <option value="Cascadia Mono"><option value="Courier New"><option value="Comic Sans MS">
+  </datalist>
+
+  <script src="obsws.js"></script>
+  <script src="md.js"></script>
+  <script src="fx.js"></script>
+  <script src="compose.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>
