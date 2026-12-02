@@ -123,7 +123,7 @@
   // Dibuja la composición dentro de root (un div vacío ya insertado en la página, sin escala),
   // aplica los efectos y devuelve los avisos por capa. root queda listo para serializar.
   function renderInto(root, comp) {
-    root.innerHTML = '';
+    root.replaceChildren();
     root.className = 'mdfx-root';
     root.style.cssText = `position:relative;overflow:hidden;width:${comp.canvas.width}px;height:${comp.canvas.height}px;background:${cssColor(comp.canvas.background)}`;
     const report = {};

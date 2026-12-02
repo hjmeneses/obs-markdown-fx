@@ -167,7 +167,7 @@
 
   function drawOverlay(guides) {
     const ov = $('overlay');
-    ov.innerHTML = '';
+    ov.replaceChildren();
     for (const l of comp.layers) {
       if (!C.effectiveVisible(comp, l)) continue;
       const d = document.createElement('div');
@@ -337,7 +337,7 @@
 
   function renderLayers() {
     const ul = $('layers');
-    ul.innerHTML = '';
+    ul.replaceChildren();
     for (let i = comp.layers.length - 1; i >= 0; i--) {
       const l = comp.layers[i];
       const li = document.createElement('li');
@@ -406,7 +406,7 @@
 
   function renderTemplates() {
     const box = $('tpl');
-    box.innerHTML = '';
+    box.replaceChildren();
     for (const t of C.templates(comp.canvas.width, comp.canvas.height)) {
       box.appendChild(btn(t.name, 'Agrega una copia editable', () => addLayers(C.templates(comp.canvas.width, comp.canvas.height).find((x) => x.id === t.id).layers)));
     }
@@ -424,7 +424,7 @@
     if (!sel.length) return;
     mutate(() => {
       const copies = selLayers().map((l) => {
-        const c = JSON.parse(JSON.stringify(l));
+        const c = structuredClone(l);
         c.id = C.newId('layer');
         c.name = l.name + ' copia';
         c.groupId = null;
@@ -471,7 +471,7 @@
     const act = document.activeElement;
     const focusId = act && box.contains(act) ? act.id : null;
     const caret = focusId && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null;
-    box.innerHTML = '';
+    box.replaceChildren();
     const L = selLayers();
     if (L.length === 0) inspectCanvas(box);
     else if (L.length === 1) inspectLayer(box, L[0]);
@@ -695,7 +695,7 @@
     else if (!(document.activeElement === ta && ta.dataset.layer === l.id)) ta.value = l.content.markdown;
     ta.dataset.layer = l ? l.id : '';
     const ul = $('diags');
-    ul.innerHTML = '';
+    ul.replaceChildren();
     const diags = l ? ((report[l.id] && report[l.id].diags) || []) : [];
     for (const d of diags) {
       const li = document.createElement('li');
@@ -858,7 +858,7 @@
     let list = [];
     try { list = (await ws.call('GetInputList', { inputKind: 'markdown_source' })).inputs || []; } catch { list = []; }
     const s = $('source');
-    s.innerHTML = '';
+    s.replaceChildren();
     const o0 = document.createElement('option');
     o0.value = '';
     o0.textContent = list.length ? '— elige una fuente Markdown —' : '(no hay fuentes Markdown)';
